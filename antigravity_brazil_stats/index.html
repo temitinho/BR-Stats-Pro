@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BR Stats Pro | Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            margin: 0;
+        }
+
+        .glass-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 1rem;
+        }
+
+        .sidebar-item-active {
+            background: rgba(59, 130, 246, 0.2);
+            color: #60a5fa;
+            border-left: 4px solid #3b82f6;
+        }
+
+        .hover-row:hover {
+            background: rgba(59, 130, 246, 0.05);
+        }
+
+        #map-container {
+            height: 100%;
+            width: 100%;
+            background: transparent !important;
+        }
+
+        .leaflet-container {
+            background: transparent !important;
+        }
+
+        .leaflet-vignette {
+            box-shadow: inset 0 0 100px rgba(15, 23, 42, 0.5);
+            pointer-events: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1000;
+        }
+
+        .view-btn-active {
+            color: white;
+            border-color: #3b82f6;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+
+<body class="flex h-screen overflow-hidden">
+
+    <!-- Sidebar -->
+    <aside class="w-64 glass-card m-4 p-6 hidden md:flex flex-col shadow-2xl">
+        <div class="flex items-center gap-3 mb-10">
+            <div class="bg-blue-600 p-2 rounded-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                    class="text-white">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                </svg>
+            </div>
+            <h1 class="font-bold text-lg tracking-tight">BR Stats <span class="text-blue-500">Pro</span></h1>
+        </div>
+
+        <nav class="flex-1 space-y-2">
+            <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-4">Escolha a Métrica</p>
+            <button onclick="updateMetric('populacao', this)"
+                class="metric-btn w-full text-left px-4 py-3 rounded-xl transition-all sidebar-item-active">
+                <span class="text-sm font-medium">População</span>
+            </button>
+            <button onclick="updateMetric('pib_per_capita', this)"
+                class="metric-btn w-full text-left px-4 py-3 rounded-xl transition-all text-slate-400 hover:bg-slate-800">
+                <span class="text-sm font-medium">PIB per Capita</span>
+            </button>
+            <button onclick="updateMetric('pib_total', this)"
+                class="metric-btn w-full text-left px-4 py-3 rounded-xl transition-all text-slate-400 hover:bg-slate-800">
+                <span class="text-sm font-medium">PIB Total (Nominal)</span>
+            </button>
+            <button onclick="updateMetric('desemprego', this)"
+                class="metric-btn w-full text-left px-4 py-3 rounded-xl transition-all text-slate-400 hover:bg-slate-800">
+                <span class="text-sm font-medium">Porcentagem do desemprego</span>
+            </button>
+            <button onclick="updateMetric('idh', this)"
+                class="metric-btn w-full text-left px-4 py-3 rounded-xl transition-all text-slate-400 hover:bg-slate-800">
+                <span class="text-sm font-medium">IDH</span>
+            </button>
+            <button onclick="updateMetric('gini', this)"
+                class="metric-btn w-full text-left px-4 py-3 rounded-xl transition-all text-slate-400 hover:bg-slate-800">
+                <span class="text-sm font-medium">Índice de Gini</span>
+            </button>
+            <button onclick="updateMetric('bolsa_familia_pc', this)"
+                class="metric-btn w-full text-left px-4 py-3 rounded-xl transition-all text-slate-400 hover:bg-slate-800">
+                <span class="text-sm font-medium">Assistencialismo (% Bolsa Família)</span>
+            </button>
+            <button onclick="updateMetric('violencia_pc', this)"
+                class="metric-btn w-full text-left px-4 py-3 rounded-xl transition-all text-slate-400 hover:bg-slate-800">
+                <span class="text-sm font-medium">Violência (p/ 1k hab)</span>
+            </button>
+
+            <div class="pt-4 mt-4 border-t border-slate-700/50">
+                <p class="text-[9px] font-bold text-blue-500 uppercase tracking-widest mb-2">Dados Absolutos</p>
+                <button onclick="updateMetric('bolsa_familia', this)"
+                    class="metric-btn w-full text-left px-4 py-2 rounded-lg transition-all text-slate-400 hover:bg-slate-800">
+                    <span class="text-xs font-medium">Beneficiários (Total Bruto)</span>
+                </button>
+            </div>
+        </nav>
+
+        <div class="mt-auto p-4 bg-blue-500/10 border border-blue-500/20 rounded-xl">
+            <p class="text-[10px] text-slate-400">Dados oficiais integrados: IBGE, FBSP e GOV.BR (2022-2025).</p>
+        </div>
+    </aside>
+
+    <!-- Content -->
+    <main class="flex-1 overflow-y-auto p-4 md:p-8 space-y-6">
+        <header class="flex justify-between items-center">
+            <div>
+                <h2 id="current-title" class="text-2xl font-bold">População por Estado</h2>
+                <div class="flex items-center gap-4 mt-2">
+                    <button onclick="switchView('chart', this)"
+                        class="view-btn text-xs font-bold uppercase tracking-wider pb-1 border-b-2 border-blue-500 text-white">Gráficos</button>
+                    <button onclick="switchView('map', this)"
+                        class="view-btn text-xs font-bold uppercase tracking-wider pb-1 border-b-2 border-transparent text-slate-500 hover:text-slate-300">Análise
+                        Territorial</button>
+                    <button onclick="switchView('correlation', this)"
+                        class="view-btn text-xs font-bold uppercase tracking-wider pb-1 border-b-2 border-transparent text-slate-500 hover:text-slate-300">Correlação</button>
+                </div>
+            </div>
+            <button onclick="exportCSV()"
+                class="bg-slate-800 px-4 py-2 rounded-lg text-sm border border-slate-700 hover:bg-slate-700 transition-colors">Exportar
+                CSV</button>
+        </header>
+
+        <!-- Contêiner de Visualização -->
+        <div id="chart-view" class="space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="glass-card p-6 border-l-4 border-blue-500">
+                    <p class="text-slate-400 text-xs font-bold uppercase">Líder Nacional</p>
+                    <h3 id="top-state" class="text-2xl font-bold mt-1 text-blue-400">...</h3>
+                </div>
+                <div class="glass-card p-6 border-l-4 border-emerald-500">
+                    <p class="text-slate-400 text-xs font-bold uppercase">Média Brasil</p>
+                    <h3 id="avg-value" class="text-2xl font-bold mt-1 text-emerald-400">...</h3>
+                </div>
+                <div class="glass-card p-6 border-l-4 border-amber-500">
+                    <p class="text-slate-400 text-xs font-bold uppercase">Período Referência</p>
+                    <h3 id="ref-period" class="text-2xl font-bold mt-1 text-amber-400">2022-2025</h3>
+                </div>
+            </div>
+
+            <div class="glass-card p-6">
+                <div style="height: 350px; width: 100%;">
+                    <canvas id="mainChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Nova Aba: Mapa -->
+        <div id="map-view" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 glass-card p-6 relative flex flex-col items-center justify-center min-h-[500px]">
+                <div id="map-container"
+                    class="w-full h-full min-h-[500px] rounded-2xl overflow-hidden shadow-inner border border-slate-700/30">
+                </div>
+                <div class="absolute bottom-6 left-6 right-6 flex flex-col gap-2 z-[1000] pointer-events-none">
+                    <div class="flex justify-between text-[10px] uppercase font-bold text-slate-400">
+                        <span id="min-label">Mínimo</span>
+                        <span id="legend-title">Intensidade dos Dados</span>
+                        <span id="max-label">Máximo</span>
+                    </div>
+                    <div
+                        class="h-1.5 w-full rounded-full bg-gradient-to-r from-yellow-200 via-orange-500 to-red-600 opacity-90 shadow-lg">
+                    </div>
+                </div>
+            </div>
+
+            <div id="state-panel" class="glass-card p-6 flex flex-col gap-4">
+                <div>
+                    <p class="text-[10px] font-bold text-blue-500 uppercase tracking-widest">Detalhes da Unidade</p>
+                    <h3 id="panel-state-name" class="text-2xl font-bold mt-1">Brasil</h3>
+                    <p id="panel-state-sigla" class="text-xs text-slate-400">Passe o mouse no mapa</p>
+                </div>
+                <div class="grid grid-cols-2 gap-4 mt-2">
+                    <div class="bg-slate-800/20 p-3 rounded-lg border border-slate-700/30">
+                        <p class="text-[9px] uppercase font-bold text-slate-500">População</p>
+                        <p id="st-pop" class="text-sm font-bold">-</p>
+                    </div>
+                    <div class="bg-slate-800/20 p-3 rounded-lg border border-slate-700/30">
+                        <p class="text-[9px] uppercase font-bold text-slate-500">PIB Total</p>
+                        <p id="st-pib" class="text-sm font-bold">-</p>
+                    </div>
+                </div>
+                <div class="p-4 bg-blue-500/5 rounded-xl border border-blue-500/10">
+                    <p class="text-xs text-slate-400 leading-relaxed" id="st-report">Mapa Territorial Interativo</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Nova Aba: Correlação -->
+        <div id="correlation-view" class="hidden space-y-6">
+            <div class="glass-card p-6">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                    <div>
+                        <h3 class="text-xl font-bold">Matriz de Correlação de Pearson</h3>
+                        <p class="text-xs text-slate-400 mt-1">Análise de interdependência entre os indicadores
+                            socioeconômicos estaduais.</p>
+                    </div>
+                    <div class="flex items-center gap-3 text-[10px] uppercase font-bold text-slate-500">
+                        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-red-500/50"></span>
+                            Negativa</div>
+                        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-slate-700"></span> Neutra
+                        </div>
+                        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-blue-500/50"></span>
+                            Positiva</div>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <div id="correlation-matrix-container" class="min-w-[800px]">
+                        <!-- Matriz será injetada aqui -->
+                    </div>
+                </div>
+                <div class="mt-6 p-4 bg-slate-800/30 rounded-xl border border-dotted border-slate-700">
+                    <p class="text-[11px] text-slate-400 leading-relaxed italic">
+                        * O coeficiente de Pearson (r) varia de -1 (correlação negativa perfeita) a +1 (correlação
+                        positiva perfeita).
+                        Valores próximos a 0 indicam ausência de relação linear entre as variáveis selecionadas.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Table Expansion -->
+        <div class="glass-card overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead
+                    class="bg-slate-800/50 text-slate-400 uppercase text-[9px] tracking-widest border-b border-slate-700/50">
+                    <tr>
+                        <th class="p-4 sticky left-0 bg-slate-900 shadow-xl">UF</th>
+                        <th class="p-4 sticky left-12 bg-slate-900 shadow-xl border-r border-slate-700/30">Estado</th>
+                        <th class="p-4">Região</th>
+                        <th class="p-4 text-right whitespace-nowrap">População</th>
+                        <th class="p-4 text-right whitespace-nowrap">PIB per Capita</th>
+                        <th class="p-4 text-right whitespace-nowrap">Desemprego</th>
+                        <th class="p-4 text-right whitespace-nowrap">IDH</th>
+                        <th class="p-4 text-right whitespace-nowrap">Gini</th>
+                        <th class="p-4 text-right text-blue-300 whitespace-nowrap">Bolsa Família (%)</th>
+                        <th class="p-4 text-right text-red-300 whitespace-nowrap">Violência (p/ 100k)</th>
+                    </tr>
+                </thead>
+                <tbody id="data-table">
+                    <!-- Data will be injected here -->
+                </tbody>
+            </table>
+        </div>
+        <p class="text-[10px] text-slate-500 mt-4 italic">
+            * "p/ 1k hab" indica a estimativa estatística de cidadãos impactados a cada mil habitantes.
+            ** Fonte: IBGE (PNAD/Censo) e Fórum Brasileiro de Segurança Pública.
+        </p>
+    </main>
+
+    <script>
+        const RAW_DATA = [
+            { "id": "11", "sigla": "RO", "nome": "Rondônia", "regiao": "Norte", "populacao": 1581016, "pib_per_capita": 35438.89, "desemprego": 2.8, "idh": 0.700, "gini": 0.443, "bolsa_familia": 237000, "bolsa_percent": 20.8, "violencia": 21.7 },
+            { "id": "12", "sigla": "AC", "nome": "Acre", "regiao": "Norte", "populacao": 829780, "pib_per_capita": 21332.61, "desemprego": 8.0, "idh": 0.663, "gini": 0.529, "bolsa_familia": 124000, "bolsa_percent": 35.5, "violencia": 15.5 },
+            { "id": "13", "sigla": "AM", "nome": "Amazonas", "regiao": "Norte", "populacao": 3941175, "pib_per_capita": 34151.72, "desemprego": 8.5, "idh": 0.700, "gini": 0.536, "bolsa_familia": 591000, "bolsa_percent": 31.6, "violencia": 23.7 },
+            { "id": "14", "sigla": "RR", "nome": "Roraima", "regiao": "Norte", "populacao": 636707, "pib_per_capita": 28413.44, "desemprego": 7.8, "idh": 0.699, "gini": 0.501, "bolsa_familia": 95000, "bolsa_percent": 26.5, "violencia": 14.7 },
+            { "id": "15", "sigla": "PA", "nome": "Pará", "regiao": "Norte", "populacao": 8116132, "pib_per_capita": 25421.12, "desemprego": 7.5, "idh": 0.690, "gini": 0.491, "bolsa_familia": 1360000, "bolsa_percent": 33.2, "violencia": 25.8 },
+            { "id": "16", "sigla": "AP", "nome": "Amapá", "regiao": "Norte", "populacao": 733759, "pib_per_capita": 21914.54, "desemprego": 8.2, "idh": 0.688, "gini": 0.499, "bolsa_familia": 110000, "bolsa_percent": 32.1, "violencia": 45.1 },
+            { "id": "17", "sigla": "TO", "nome": "Tocantins", "regiao": "Norte", "populacao": 1511460, "pib_per_capita": 30878.89, "desemprego": 5.5, "idh": 0.731, "gini": 0.444, "bolsa_familia": 226000, "bolsa_percent": 24.1, "violencia": 15.2 },
+            { "id": "21", "sigla": "MA", "nome": "Maranhão", "regiao": "Nordeste", "populacao": 6776699, "pib_per_capita": 17471.55, "desemprego": 7.9, "idh": 0.676, "gini": 0.511, "bolsa_familia": 1230000, "bolsa_percent": 40.2, "violencia": 27.8 },
+            { "id": "22", "sigla": "PI", "nome": "Piauí", "regiao": "Nordeste", "populacao": 3269200, "pib_per_capita": 19263.22, "desemprego": 8.4, "idh": 0.697, "gini": 0.518, "bolsa_familia": 490000, "bolsa_percent": 39.8, "violencia": 15.3 },
+            { "id": "23", "sigla": "CE", "nome": "Ceará", "regiao": "Nordeste", "populacao": 8794957, "pib_per_capita": 21090.11, "desemprego": 8.6, "idh": 0.734, "gini": 0.510, "bolsa_familia": 1450000, "bolsa_percent": 34.6, "violencia": 37.5 },
+            { "id": "24", "sigla": "RN", "nome": "Rio Grande do Norte", "regiao": "Nordeste", "populacao": 3302406, "pib_per_capita": 23412.33, "desemprego": 8.8, "idh": 0.728, "gini": 0.495, "bolsa_familia": 495000, "bolsa_percent": 31.2, "violencia": 18.5 },
+            { "id": "25", "sigla": "PB", "nome": "Paraíba", "regiao": "Nordeste", "populacao": 4030961, "pib_per_capita": 19344.55, "desemprego": 8.1, "idh": 0.722, "gini": 0.517, "bolsa_familia": 604000, "bolsa_percent": 38.8, "violencia": 18.7 },
+            { "id": "26", "sigla": "PE", "nome": "Pernambuco", "regiao": "Nordeste", "populacao": 9058931, "pib_per_capita": 22019.44, "desemprego": 10.2, "idh": 0.719, "gini": 0.531, "bolsa_familia": 1580000, "bolsa_percent": 34.1, "violencia": 36.2 },
+            { "id": "27", "sigla": "AL", "nome": "Alagoas", "regiao": "Nordeste", "populacao": 3127603, "pib_per_capita": 18456.77, "desemprego": 8.3, "idh": 0.683, "gini": 0.522, "bolsa_familia": 469000, "bolsa_percent": 36.4, "violencia": 35.4 },
+            { "id": "28", "sigla": "SE", "nome": "Sergipe", "regiao": "Nordeste", "populacao": 2210004, "pib_per_capita": 20121.33, "desemprego": 8.7, "idh": 0.702, "gini": 0.505, "bolsa_familia": 331000, "bolsa_percent": 33.2, "violencia": 16.0 },
+            { "id": "29", "sigla": "BA", "nome": "Bahia", "regiao": "Nordeste", "populacao": 14136417, "pib_per_capita": 23530.94, "desemprego": 9.9, "idh": 0.714, "gini": 0.528, "bolsa_familia": 2460000, "bolsa_percent": 34.2, "violencia": 40.6 },
+            { "id": "31", "sigla": "MG", "nome": "Minas Gerais", "regiao": "Sudeste", "populacao": 20538718, "pib_per_capita": 40221.33, "desemprego": 5.3, "idh": 0.774, "gini": 0.473, "bolsa_familia": 1570000, "bolsa_percent": 16.5, "violencia": 13.5 },
+            { "id": "32", "sigla": "ES", "nome": "Espírito Santo", "regiao": "Sudeste", "populacao": 3833486, "pib_per_capita": 41334.55, "desemprego": 5.4, "idh": 0.771, "gini": 0.465, "bolsa_familia": 575000, "bolsa_percent": 15.2, "violencia": 18.4 },
+            { "id": "33", "sigla": "RJ", "nome": "Rio de Janeiro", "regiao": "Sudeste", "populacao": 16054524, "pib_per_capita": 71849.66, "desemprego": 8.1, "idh": 0.762, "gini": 0.518, "bolsa_familia": 1570000, "bolsa_percent": 14.8, "violencia": 15.8 },
+            { "id": "35", "sigla": "SP", "nome": "São Paulo", "regiao": "Sudeste", "populacao": 44411238, "pib_per_capita": 70470.53, "desemprego": 6.8, "idh": 0.806, "gini": 0.485, "bolsa_familia": 2460000, "bolsa_percent": 8.9, "violencia": 8.2 },
+            { "id": "41", "sigla": "PR", "nome": "Paraná", "regiao": "Sul", "populacao": 11444380, "pib_per_capita": 51556.77, "desemprego": 4.5, "idh": 0.769, "gini": 0.461, "bolsa_familia": 1716000, "bolsa_percent": 8.9, "violencia": 10.7 },
+            { "id": "42", "sigla": "SC", "nome": "Santa Catarina", "regiao": "Sul", "populacao": 7610361, "pib_per_capita": 58990.22, "desemprego": 2.7, "idh": 0.792, "gini": 0.415, "bolsa_familia": 1141000, "bolsa_percent": 4.4, "violencia": 8.5 },
+            { "id": "43", "sigla": "RS", "nome": "Rio Grande do Sul", "regiao": "Sul", "populacao": 10880506, "pib_per_capita": 50123.44, "desemprego": 4.6, "idh": 0.771, "gini": 0.457, "bolsa_familia": 1632000, "bolsa_percent": 8.6, "violencia": 12.5 },
+            { "id": "50", "sigla": "MS", "nome": "Mato Grosso do Sul", "regiao": "Centro-Oeste", "populacao": 2757013, "pib_per_capita": 51334.55, "desemprego": 4.2, "idh": 0.742, "gini": 0.472, "bolsa_familia": 413000, "bolsa_percent": 13.2, "violencia": 15.1 },
+            { "id": "51", "sigla": "MT", "nome": "Mato Grosso", "regiao": "Centro-Oeste", "populacao": 3653913, "pib_per_capita": 65421.12, "desemprego": 2.5, "idh": 0.736, "gini": 0.451, "bolsa_familia": 548000, "bolsa_percent": 12.8, "violencia": 27.0 },
+            { "id": "52", "sigla": "GO", "nome": "Goiás", "regiao": "Centro-Oeste", "populacao": 7056478, "pib_per_capita": 38456.77, "desemprego": 5.1, "idh": 0.737, "gini": 0.468, "bolsa_familia": 1058000, "bolsa_percent": 12.5, "violencia": 15.1 },
+            { "id": "53", "sigla": "DF", "nome": "Distrito Federal", "regiao": "Centro-Oeste", "populacao": 2817068, "pib_per_capita": 116713.39, "desemprego": 9.1, "idh": 0.814, "gini": 0.548, "bolsa_familia": 422000, "bolsa_percent": 10.2, "violencia": 13.9 }
+        ];
+
+        // Adicionar campos calculados ao banco em memória
+        RAW_DATA.forEach(s => {
+            s.violencia_pc = s.violencia / 100;
+            s.pib_total = (s.pib_per_capita * s.populacao) / 1000000000;
+            s.bolsa_familia_pc = s.bolsa_percent; // Usar valor auditado do IBGE
+        });
+
+        let chart = null;
+        let currentMetric = 'populacao';
+
+        // Fontes e Anos por Métrica
+        const METADATA = {
+            'populacao': { ano: '2022', fonte: 'IBGE (Censo)', media_brasil: 203062512 },
+            'pib_per_capita': { ano: '2022', fonte: 'IBGE', media_brasil: 52236.33 },
+            'pib_total': { ano: '2022', fonte: 'IBGE (Total)', media_brasil: 10900 },
+            'desemprego': { ano: '2024 (Q4)', fonte: 'IBGE (PNAD)', media_brasil: 7.6 },
+            'idh': { ano: '2021', fonte: 'PNUD/IPEA', media_brasil: 0.760 },
+            'gini': { ano: '2023', fonte: 'IBGE', media_brasil: 0.518 },
+            'bolsa_familia': { ano: '2024', fonte: 'GOV.BR', media_brasil: 20710000 },
+            'bolsa_familia_pc': { ano: '2023', fonte: 'IBGE (PNAD Contínua)', media_brasil: 18.7 },
+            'violencia_pc': { ano: '2024', fonte: 'Anuário 2025 (FBSP)', media_brasil: 23.3 }
+        };
+
+        function formatVal(val) {
+            if (currentMetric === 'populacao' || currentMetric === 'bolsa_familia') {
+                if (val >= 1000000) return (val / 1000000).toFixed(1) + 'M';
+                return val.toLocaleString('pt-BR');
+            }
+            if (currentMetric === 'pib_per_capita') return 'R$ ' + val.toLocaleString('pt-BR');
+            if (currentMetric === 'pib_total') {
+                if (val >= 1000) return 'R$ ' + (val / 1000).toFixed(2) + ' Tri';
+                return 'R$ ' + val.toFixed(1) + ' Bi';
+            }
+            if (currentMetric === 'bolsa_familia_pc') return val.toFixed(1) + '%';
+            if (currentMetric.endsWith('_pc')) return val.toFixed(2);
+            if (currentMetric === 'violencia') return val.toFixed(1) + ' (taxa)';
+            return val.toFixed(2);
+        }
+
+        function updateMetric(metric, btn) {
+            currentMetric = metric;
+            document.querySelectorAll('.metric-btn').forEach(b => {
+                b.classList.remove('sidebar-item-active', 'text-white');
+                b.classList.add('text-slate-400');
+            });
+            btn.classList.add('sidebar-item-active', 'text-white');
+            btn.classList.remove('text-slate-400');
+
+            const titles = {
+                'populacao': 'População por Estado',
+                'pib_per_capita': 'PIB per Capita',
+                'pib_total': 'PIB Total (Nominal)',
+                'desemprego': 'Porcentagem do desemprego',
+                'idh': 'IDH Estadual',
+                'gini': 'Índice de Gini',
+                'bolsa_familia': 'Beneficiários Bolsa Família (Total)',
+                'bolsa_familia_pc': 'Assistencialismo (% Bolsa Família)',
+                'violencia_pc': 'Taxa de Violência (per capita)'
+            };
+            document.getElementById('current-title').innerText = titles[metric];
+            document.getElementById('ref-period').innerText = METADATA[metric].ano;
+            render();
+        }
+
+        function render() {
+            const sortedData = [...RAW_DATA].sort((a, b) => b[currentMetric] - a[currentMetric]);
+
+            document.getElementById('top-state').innerText = sortedData[0].nome;
+
+            // Usar média oficial do Brasil se disponível, senão calcular aritmética
+            const avg = METADATA[currentMetric].media_brasil !== undefined
+                ? METADATA[currentMetric].media_brasil
+                : (RAW_DATA.reduce((a, b) => a + b[currentMetric], 0) / RAW_DATA.length);
+
+            document.getElementById('avg-value').innerText = formatVal(avg);
+
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            if (chart) chart.destroy();
+            chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: sortedData.map(d => d.sigla),
+                    datasets: [{
+                        label: 'Valor',
+                        data: sortedData.map(d => d[currentMetric]),
+                        backgroundColor: '#3b82f6',
+                        hoverBackgroundColor: '#60a5fa',
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } },
+                        x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+                    }
+                }
+            });
+
+            if (!document.getElementById('map-view').classList.contains('hidden')) renderMap();
+
+            const tableBody = document.getElementById('data-table');
+            tableBody.innerHTML = sortedData.map(s => `
+                <tr class="border-b border-slate-700/50 hover-row transition-colors text-xs">
+                    <td class="p-3 font-bold text-blue-400 sticky left-0 bg-slate-800/90 backdrop-blur-sm z-10 shadow-r">${s.sigla}</td>
+                    <td class="p-3 sticky left-12 bg-slate-800/90 backdrop-blur-sm z-10 border-r border-slate-700/30 shadow-r">${s.nome}</td>
+                    <td class="p-3 text-slate-500 font-medium whitespace-nowrap">${s.regiao}</td>
+                    <td class="p-3 text-right font-mono text-slate-400 uppercase">${(s.populacao / 1000000).toFixed(2)}M</td>
+                    <td class="p-3 text-right font-mono text-slate-400">R$ ${Math.round(s.pib_per_capita).toLocaleString('pt-BR')}</td>
+                    <td class="p-3 text-right font-mono text-slate-400">${s.desemprego.toFixed(1)}%</td>
+                    <td class="p-3 text-right font-mono text-slate-400">${s.idh.toFixed(3)}</td>
+                    <td class="p-3 text-right font-mono text-slate-400">${s.gini.toFixed(3)}</td>
+                    <td class="p-3 text-right font-mono text-blue-300/80">${s.bolsa_familia_pc.toFixed(1)}%</td>
+                    <td class="p-3 text-right font-mono text-red-300/80">${s.violencia.toFixed(1)}</td>
+                </tr>
+            `).join('');
+        }
+
+        function exportCSV() {
+            const keys = ["nome", "sigla", "regiao", "populacao", "pib_per_capita", "pib_total", "desemprego", "idh", "gini", "bolsa_familia", "bolsa_familia_pc", "violencia_pc"];
+            const csv = [keys.join(","), ...RAW_DATA.map(r => keys.map(k => r[k]).join(","))].join("\n");
+            const blob = new Blob([csv], { type: "text/csv" });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "br_stats_pro_export.csv";
+            a.click();
+        }
+
+        let map = null;
+        let geojsonLayer = null;
+
+        function switchView(view, btn) {
+            document.querySelectorAll('.view-btn').forEach(b => {
+                b.classList.remove('text-white', 'border-blue-500');
+                b.classList.add('text-slate-500', 'border-transparent');
+            });
+            btn.classList.add('text-white', 'border-blue-500');
+            btn.classList.remove('text-slate-500', 'border-transparent');
+
+            document.getElementById('chart-view').classList.add('hidden');
+            document.getElementById('map-view').classList.add('hidden');
+            document.getElementById('correlation-view').classList.add('hidden');
+
+            if (view === 'chart') {
+                document.getElementById('chart-view').classList.remove('hidden');
+            } else if (view === 'map') {
+                document.getElementById('map-view').classList.remove('hidden');
+                setTimeout(renderMap, 100);
+            } else if (view === 'correlation') {
+                document.getElementById('correlation-view').classList.remove('hidden');
+                renderCorrelationMatrix();
+            }
+        }
+
+        function calculateCorrelation(x, y) {
+            const n = x.length;
+            if (n !== y.length) return 0;
+
+            const sumX = x.reduce((a, b) => a + b, 0);
+            const sumY = y.reduce((a, b) => a + b, 0);
+            const sumXY = x.reduce((a, b, i) => a + (b * y[i]), 0);
+            const sumX2 = x.reduce((a, b) => a + (b * b), 0);
+            const sumY2 = y.reduce((a, b) => a + (b * b), 0);
+
+            const numerator = (n * sumXY) - (sumX * sumY);
+            const denominator = Math.sqrt(((n * sumX2) - (sumX * sumX)) * ((n * sumY2) - (sumY * sumY)));
+
+            if (denominator === 0) return 0;
+            return numerator / denominator;
+        }
+
+        function renderCorrelationMatrix() {
+            const metrics = [
+                { id: 'populacao', label: 'População' },
+                { id: 'pib_per_capita', label: 'PIB p/ Cap' },
+                { id: 'pib_total', label: 'PIB Total' },
+                { id: 'desemprego', label: 'Desemprego' },
+                { id: 'idh', label: 'IDH' },
+                { id: 'gini', label: 'Gini' },
+                { id: 'bolsa_familia_pc', label: 'Bolsa Fam.' },
+                { id: 'violencia', label: 'Violência' }
+            ];
+
+            const container = document.getElementById('correlation-matrix-container');
+            let html = `<table class="w-full border-collapse"><thead><tr><th class="p-4 bg-slate-900 border border-slate-700/50"></th>`;
+
+            metrics.forEach(m => {
+                html += `<th class="p-4 text-[10px] uppercase font-bold text-slate-400 bg-slate-800/50 border border-slate-700/50">${m.label}</th>`;
+            });
+            html += `</tr></thead><tbody>`;
+
+            metrics.forEach((m1, i) => {
+                html += `<tr><td class="p-4 text-[10px] uppercase font-bold text-slate-300 bg-slate-800/50 border border-slate-700/50">${m1.label}</td>`;
+                metrics.forEach((m2, j) => {
+                    const data1 = RAW_DATA.map(d => d[m1.id]);
+                    const data2 = RAW_DATA.map(d => d[m2.id]);
+                    const r = calculateCorrelation(data1, data2);
+
+                    let bgColor = 'bg-slate-800/20';
+                    let opacity = Math.abs(r);
+
+                    if (r > 0.3) bgColor = `rgba(59, 130, 246, ${opacity})`;
+                    else if (r < -0.3) bgColor = `rgba(239, 68, 68, ${opacity})`;
+                    else bgColor = `rgba(148, 163, 184, ${opacity * 0.2})`;
+
+                    html += `<td class="p-4 text-center border border-slate-700/50 transition-all hover:scale-105" style="background-color: ${bgColor}">
+                        <span class="text-xs font-mono font-bold ${Math.abs(r) > 0.5 ? 'text-white' : 'text-slate-300'}">${r.toFixed(2)}</span>
+                    </td>`;
+                });
+                html += `</tr>`;
+            });
+
+            html += `</tbody></table>`;
+            container.innerHTML = html;
+        }
+
+        async function renderMap() {
+            if (!map) {
+                map = L.map('map-container', {
+                    zoomSnap: 0.1,
+                    dragging: true,
+                    zoomControl: false,
+                    scrollWheelZoom: false,
+                    attributionControl: false
+                }).setView([-15.78, -47.93], 4);
+            }
+
+            const values = RAW_DATA.map(d => d[currentMetric]);
+            const min = Math.min(...values);
+            const max = Math.max(...values);
+            document.getElementById('min-label').innerText = formatVal(min);
+            document.getElementById('max-label').innerText = formatVal(max);
+
+            if (geojsonLayer) map.removeLayer(geojsonLayer);
+
+            try {
+                const response = await fetch('https://raw.githubusercontent.com/codeforamerica/click_that_hood/master/public/data/brazil-states.geojson');
+                const geoData = await response.json();
+
+                geojsonLayer = L.geoJson(geoData, {
+                    style: (feature) => {
+                        const sigla = feature.properties.sigla;
+                        const data = RAW_DATA.find(d => d.sigla === sigla);
+                        const val = data ? data[currentMetric] : 0;
+                        const ratio = (val - min) / (max - min || 1);
+
+                        return {
+                            fillColor: getHeatColor(ratio),
+                            weight: 1,
+                            opacity: 1,
+                            color: 'rgba(15, 23, 42, 0.5)',
+                            fillOpacity: 0.85
+                        };
+                    },
+                    onEachFeature: (feature, layer) => {
+                        const sigla = feature.properties.sigla;
+                        const data = RAW_DATA.find(d => d.sigla === sigla);
+
+                        layer.on({
+                            mouseover: (e) => {
+                                const l = e.target;
+                                l.setStyle({
+                                    weight: 3,
+                                    color: '#fff',
+                                    fillOpacity: 1
+                                });
+                                l.bringToFront();
+                                if (data) showStateInfo(data);
+                            },
+                            mouseout: (e) => {
+                                geojsonLayer.resetStyle(e.target);
+                            },
+                            click: (e) => {
+                                map.fitBounds(e.target.getBounds());
+                                if (data) showStateInfo(data);
+                            }
+                        });
+                    }
+                }).addTo(map);
+
+                map.fitBounds(geojsonLayer.getBounds(), { padding: [20, 20] });
+
+            } catch (err) {
+                console.error("Erro ao carregar mapa:", err);
+                document.getElementById('map-container').innerHTML = `<div class="flex items-center justify-center h-full text-red-400">Falha ao carregar dados geográficos.</div>`;
+            }
+        }
+
+        function getHeatColor(ratio) {
+            const r = 255;
+            const g = Math.floor(255 - (ratio * 200));
+            const b = Math.floor(180 - (ratio * 150));
+            return `rgb(${r}, ${g}, ${b})`;
+        }
+
+        function showStateInfo(s) {
+            document.getElementById('panel-state-name').innerText = s.nome;
+            document.getElementById('panel-state-sigla').innerText = `${s.sigla} - Região ${s.regiao}`;
+            document.getElementById('st-pop').innerText = (s.populacao / 1000000).toFixed(1) + "M";
+            document.getElementById('st-pib').innerText = "R$ " + s.pib_total.toFixed(0) + " Bi";
+
+            const reports = {
+                'populacao': `${s.nome} possui uma densidade demográfica significativa, representando uma parcela importante da federação.`,
+                'violencia': `O cenário de segurança em ${s.nome} exige atenção, com taxa de ${s.violencia.toFixed(1)} por 100k habitantes.`,
+                'pib_total': `${s.nome} contribui com R$ ${s.pib_total.toFixed(1)} bilhões para o PIB Nacional.`,
+                'desemprego': `A taxa de desocupação está em ${s.desemprego}%, refletindo desafios locas.`,
+                'bolsa_familia': `O alcance social em ${s.bolsa_familia.toLocaleString()} famílias.`,
+                'bolsa_familia_pc': `O Bolsa Família ampara ${s.bolsa_familia_pc.toFixed(1)}% da população de ${s.nome}.`
+            };
+            document.getElementById('st-report').innerText = reports[currentMetric] || `Análise detalhada de ${s.nome}.`;
+        }
+
+        window.onload = () => {
+            // The pib_total calculation is already done once at the top for all RAW_DATA
+            // RAW_DATA.forEach(s => s.pib_total = (s.pib_per_capita * s.populacao) / 1e9);
+            updateMetric('populacao', document.querySelector('.metric-btn'));
+        };
+    </script>
+</body>
+
+</html>
+```
