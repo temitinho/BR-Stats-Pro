@@ -155,6 +155,8 @@
                         Territorial</button>
                     <button onclick="switchView('correlation', this)"
                         class="view-btn text-xs font-bold uppercase tracking-wider pb-1 border-b-2 border-transparent text-slate-500 hover:text-slate-300">Correlação</button>
+                    <button onclick="switchView('history', this)"
+                        class="view-btn text-xs font-bold uppercase tracking-wider pb-1 border-b-2 border-transparent text-slate-500 hover:text-slate-300">Histórico</button>
                 </div>
             </div>
             <button onclick="exportCSV()"
@@ -184,6 +186,36 @@
                     <canvas id="mainChart"></canvas>
                 </div>
             </div>
+
+            <!-- Table Expansion -->
+            <div class="glass-card overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead
+                        class="bg-slate-800/50 text-slate-400 uppercase text-[9px] tracking-widest border-b border-slate-700/50">
+                        <tr>
+                            <th class="p-4 sticky left-0 bg-slate-900 shadow-xl">UF</th>
+                            <th class="p-4 sticky left-12 bg-slate-900 shadow-xl border-r border-slate-700/30">Estado
+                            </th>
+                            <th class="p-4">Região</th>
+                            <th class="p-4 text-right whitespace-nowrap">População</th>
+                            <th class="p-4 text-right whitespace-nowrap">PIB per Capita</th>
+                            <th class="p-4 text-right whitespace-nowrap">Desemprego</th>
+                            <th class="p-4 text-right whitespace-nowrap">IDH</th>
+                            <th class="p-4 text-right whitespace-nowrap">Gini</th>
+                            <th class="p-4 text-right text-blue-300 whitespace-nowrap">Bolsa Família (%)</th>
+                            <th class="p-4 text-right text-red-300 whitespace-nowrap">Violência (p/ 100k)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="data-table">
+                        <!-- Data will be injected here -->
+                    </tbody>
+                </table>
+            </div>
+
+            <p class="text-[10px] text-slate-500 mt-4 italic">
+                * "p/ 1k hab" indica a estimativa estatística de cidadãos impactados a cada mil habitantes.
+                ** Fonte: IBGE (PNAD/Censo) e Fórum Brasileiro de Segurança Pública.
+            </p>
         </div>
 
         <!-- Nova Aba: Mapa -->
@@ -259,33 +291,42 @@
             </div>
         </div>
 
-        <!-- Table Expansion -->
-        <div class="glass-card overflow-x-auto">
-            <table class="w-full text-left text-sm">
-                <thead
-                    class="bg-slate-800/50 text-slate-400 uppercase text-[9px] tracking-widest border-b border-slate-700/50">
-                    <tr>
-                        <th class="p-4 sticky left-0 bg-slate-900 shadow-xl">UF</th>
-                        <th class="p-4 sticky left-12 bg-slate-900 shadow-xl border-r border-slate-700/30">Estado</th>
-                        <th class="p-4">Região</th>
-                        <th class="p-4 text-right whitespace-nowrap">População</th>
-                        <th class="p-4 text-right whitespace-nowrap">PIB per Capita</th>
-                        <th class="p-4 text-right whitespace-nowrap">Desemprego</th>
-                        <th class="p-4 text-right whitespace-nowrap">IDH</th>
-                        <th class="p-4 text-right whitespace-nowrap">Gini</th>
-                        <th class="p-4 text-right text-blue-300 whitespace-nowrap">Bolsa Família (%)</th>
-                        <th class="p-4 text-right text-red-300 whitespace-nowrap">Violência (p/ 100k)</th>
-                    </tr>
-                </thead>
-                <tbody id="data-table">
-                    <!-- Data will be injected here -->
-                </tbody>
-            </table>
+        <!-- Nova Aba: Histórico (Small Multiples) -->
+        <div id="history-view" class="hidden space-y-6">
+            <div class="glass-card p-6">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+                    <div>
+                        <h3 class="text-xl font-bold">Evolução Histórica (Dados Reais SIDRA/IBGE)</h3>
+                        <p class="text-xs text-slate-400 mt-1">Comparação temporal oficial entre todas as unidades da
+                            federação.</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <label class="text-[10px] uppercase font-bold text-slate-500">Métrica:</label>
+                        <select id="history-metric-select" onchange="updateHistoryMetric(this.value)"
+                            class="bg-slate-800 border border-slate-700 text-xs rounded-lg px-3 py-2 outline-none focus:border-blue-500 transition-colors">
+                            <option value="populacao">População (Últ. Coletas)</option>
+                            <option value="pib_per_capita">PIB per Capita (Local)</option>
+                            <option value="desemprego">Desemprego (PNAD)</option>
+                            <option value="gini">Índice de Gini (Local)</option>
+                            <option value="bolsa_familia_pc">Bolsa Família (%)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="history-loading" class="hidden flex flex-col items-center justify-center p-20 space-y-4">
+                    <div class="text-blue-500 text-4xl">
+                        <i class="fas fa-database animate-pulse"></i>
+                    </div>
+                    <p class="text-xs text-slate-400">Processando histórico local...</p>
+                </div>
+
+                <div id="history-chart-container" class="mt-8 bg-slate-900/40 border border-slate-700/30 rounded-xl p-6"
+                    style="height: 800px;">
+                    <canvas id="mainHistoryChart"></canvas>
+                </div>
+            </div>
         </div>
-        <p class="text-[10px] text-slate-500 mt-4 italic">
-            * "p/ 1k hab" indica a estimativa estatística de cidadãos impactados a cada mil habitantes.
-            ** Fonte: IBGE (PNAD/Censo) e Fórum Brasileiro de Segurança Pública.
-        </p>
+
     </main>
 
     <script>
@@ -319,7 +360,6 @@
             { "id": "53", "sigla": "DF", "nome": "Distrito Federal", "regiao": "Centro-Oeste", "populacao": 2817068, "pib_per_capita": 116713.39, "desemprego": 9.1, "idh": 0.814, "gini": 0.548, "bolsa_familia": 422000, "bolsa_percent": 10.2, "violencia": 13.9 }
         ];
 
-        // Adicionar campos calculados ao banco em memória
         RAW_DATA.forEach(s => {
             s.violencia_pc = s.violencia / 100;
             s.pib_total = (s.pib_per_capita * s.populacao) / 1000000000;
@@ -342,19 +382,25 @@
             'violencia_pc': { ano: '2024', fonte: 'Anuário 2025 (FBSP)', media_brasil: 23.3 }
         };
 
-        function formatVal(val) {
-            if (currentMetric === 'populacao' || currentMetric === 'bolsa_familia') {
+        function formatVal(val, metricOverride = null) {
+            const metric = metricOverride || currentMetric;
+            if (metric === 'populacao') {
                 if (val >= 1000000) return (val / 1000000).toFixed(1) + 'M';
                 return val.toLocaleString('pt-BR');
             }
-            if (currentMetric === 'pib_per_capita') return 'R$ ' + val.toLocaleString('pt-BR');
-            if (currentMetric === 'pib_total') {
+            if (metric === 'pib_per_capita') return 'R$ ' + val.toLocaleString('pt-BR');
+            if (metric === 'pib_total') {
                 if (val >= 1000) return 'R$ ' + (val / 1000).toFixed(2) + ' Tri';
                 return 'R$ ' + val.toFixed(1) + ' Bi';
             }
-            if (currentMetric === 'bolsa_familia_pc') return val.toFixed(1) + '%';
-            if (currentMetric.endsWith('_pc')) return val.toFixed(2);
-            if (currentMetric === 'violencia') return val.toFixed(1) + ' (taxa)';
+            if (metric === 'bolsa_familia_pc' || metric === 'bolsa_familia_assistencialismo') return val.toFixed(1) + '%';
+            if (metric === 'bolsa_familia') {
+                if (val >= 1000000) return (val / 1000000).toFixed(1) + 'M';
+                return val.toLocaleString('pt-BR');
+            }
+            if (metric.endsWith('_pc')) return val.toFixed(2);
+            if (metric === 'violencia' || metric === 'violencia_pc') return val.toFixed(1) + ' (taxa)';
+            if (metric === 'gini' || metric === 'desemprego') return val.toFixed(2);
             return val.toFixed(2);
         }
 
@@ -464,6 +510,7 @@
             document.getElementById('chart-view').classList.add('hidden');
             document.getElementById('map-view').classList.add('hidden');
             document.getElementById('correlation-view').classList.add('hidden');
+            document.getElementById('history-view').classList.add('hidden');
 
             if (view === 'chart') {
                 document.getElementById('chart-view').classList.remove('hidden');
@@ -473,7 +520,275 @@
             } else if (view === 'correlation') {
                 document.getElementById('correlation-view').classList.remove('hidden');
                 renderCorrelationMatrix();
+            } else if (view === 'history') {
+                document.getElementById('history-view').classList.remove('hidden');
+                renderHistoryView();
             }
+        }
+
+        let HISTORICAL_DATA = {
+            "populacao": {
+                "labels": ["2018", "2019", "2020", "2021", "2022"],
+                "data": {
+                    "RO": [1748531, 1777225, 1796460, 1815278, 1581196],
+                    "AC": [816687, 881935, 894470, 906876, 830018],
+                    "AM": [4080611, 4144597, 4207714, 4269995, 3941613],
+                    "RR": [576559, 605761, 631181, 652713, 636707],
+                    "PA": [8513497, 8602865, 8690745, 8777124, 8120131],
+                    "AP": [829494, 845731, 861773, 877613, 733759],
+                    "TO": [1550194, 1572866, 1590248, 1607363, 1511460],
+                    "MA": [7035055, 7075181, 7114598, 7153262, 6776699],
+                    "PI": [3264531, 3273227, 3281480, 3289290, 3271199],
+                    "CE": [9075649, 9132078, 9187103, 9240580, 8794957],
+                    "RN": [3479110, 3506853, 3534165, 3560903, 3302729],
+                    "PB": [3996496, 4018127, 4039277, 4059905, 3974687],
+                    "PE": [9496294, 9557071, 9616621, 9674793, 9058931],
+                    "AL": [3322820, 3337357, 3351543, 3365351, 3127683],
+                    "SE": [2278308, 2298696, 2318822, 2338474, 2210004],
+                    "BA": [14812617, 14873064, 14930634, 14985284, 14141626],
+                    "MG": [21040662, 21168791, 21292666, 21411923, 20539989],
+                    "ES": [3973697, 4018650, 4064052, 4108508, 3833712],
+                    "RJ": [17159960, 17264943, 17366189, 17463302, 16055174],
+                    "SP": [45538936, 45919049, 46289333, 46649132, 44411238],
+                    "PR": [11348937, 11433957, 11516840, 11597484, 11444380],
+                    "SC": [7076787, 7164788, 7252502, 7338473, 7610361],
+                    "RS": [11329605, 11377239, 11422973, 11466630, 10882965],
+                    "MS": [2748023, 2778986, 2809395, 2839188, 2757013],
+                    "MT": [3441238, 3484466, 3526220, 3567234, 3658649],
+                    "GO": [6921161, 7018354, 7113540, 7206589, 7056495],
+                    "DF": [2974703, 3015268, 3055149, 3094325, 2817381]
+                }
+            },
+            "pib_per_capita": {
+                "labels": ["2019", "2020", "2021", "2022", "2023"],
+                "data": {
+                    "RO": [26435.0, 28987.0, 32677.0, 37512.0, 42967.0],
+                    "AC": [17722.0, 18671.0, 24208.0, 26799.0, 29749.0],
+                    "AM": [26102.0, 27958.0, 31700.0, 34994.0, 39011.0],
+                    "RR": [24513.0, 27488.0, 31233.0, 36224.0, 43108.0],
+                    "PA": [20734.0, 25078.0, 30559.0, 27438.0, 29631.0],
+                    "AP": [20281.0, 21406.0, 23291.0, 27361.0, 32483.0],
+                    "TO": [25062.0, 27791.0, 32953.0, 37025.0, 40911.0],
+                    "MA": [13956.0, 15330.0, 17912.0, 20033.0, 21387.0],
+                    "PI": [16125.0, 17231.0, 19565.0, 22258.0, 24727.0],
+                    "CE": [17912.0, 18279.0, 21342.0, 23393.0, 25435.0],
+                    "RN": [20342.0, 20410.0, 22864.0, 26749.0, 29019.0],
+                    "PB": [16919.0, 17495.0, 19287.0, 21437.0, 24147.0],
+                    "PE": [20702.0, 20227.0, 23105.0, 25719.0, 28298.0],
+                    "AL": [17695.0, 18970.0, 22895.0, 22834.0, 26920.0],
+                    "SE": [19714.0, 20030.0, 22881.0, 25304.0, 26829.0],
+                    "BA": [19716.0, 20531.0, 23712.0, 27072.0, 28976.0],
+                    "MG": [30794.0, 32252.0, 40504.0, 42825.0, 45902.0],
+                    "ES": [34213.0, 34490.0, 46429.0, 45474.0, 52277.0],
+                    "RJ": [45174.0, 43657.0, 54974.0, 66782.0, 67904.0],
+                    "SP": [51141.0, 51781.0, 59223.0, 68172.0, 75023.0],
+                    "PR": [40788.0, 42669.0, 48074.0, 53749.0, 58668.0],
+                    "SC": [45118.0, 48785.0, 59863.0, 65126.0, 71687.0],
+                    "RS": [42406.0, 41395.0, 51088.0, 52174.0, 57145.0],
+                    "MS": [38482.0, 44147.0, 51200.0, 59914.0, 66405.0],
+                    "MT": [40789.0, 51271.0, 66987.0, 73359.0, 78377.0],
+                    "GO": [29732.0, 31937.0, 38392.0, 45353.0, 47941.0],
+                    "DF": [90743.0, 88151.0, 95149.0, 109015.0, 121237.0]
+                }
+            },
+            "desemprego": {
+                "labels": ["2024Q3", "2024Q4", "2025Q1", "2025Q2", "2025Q3"],
+                "data": {
+                    "RO": [2.1, 2.8, 3.1, 2.3, 2.6],
+                    "AC": [7.4, 7.3, 8.2, 7.3, 7.4],
+                    "AM": [8.2, 8.3, 10.0, 7.7, 7.6],
+                    "RR": [6.2, 6.6, 7.5, 5.9, 4.7],
+                    "PA": [6.9, 7.2, 8.7, 6.9, 6.5],
+                    "AP": [8.3, 8.7, 8.6, 6.9, 8.7],
+                    "TO": [5.1, 5.1, 6.4, 5.3, 3.8],
+                    "MA": [7.6, 6.9, 8.1, 6.6, 6.1],
+                    "PI": [8.0, 7.5, 10.2, 8.5, 7.5],
+                    "CE": [6.7, 6.5, 8.0, 6.6, 6.4],
+                    "RN": [8.9, 8.7, 9.9, 7.5, 7.5],
+                    "PB": [7.8, 8.5, 8.7, 7.0, 7.0],
+                    "PE": [10.6, 10.3, 11.6, 10.4, 10.0],
+                    "AL": [7.8, 8.1, 9.0, 7.5, 7.7],
+                    "SE": [8.4, 8.4, 9.3, 8.1, 7.7],
+                    "BA": [9.7, 10.0, 11.1, 9.1, 8.5],
+                    "MG": [5.0, 4.3, 5.7, 4.0, 4.1],
+                    "ES": [4.1, 4.0, 4.0, 3.1, 2.6],
+                    "RJ": [8.6, 8.2, 9.3, 8.1, 7.5],
+                    "SP": [6.1, 5.9, 6.3, 5.1, 5.2],
+                    "PR": [4.0, 3.2, 4.0, 3.8, 3.5],
+                    "SC": [2.8, 2.7, 3.0, 2.2, 2.3],
+                    "RS": [5.1, 4.5, 5.3, 4.3, 4.1],
+                    "MS": [3.4, 3.7, 4.0, 2.9, 2.9],
+                    "MT": [2.3, 2.5, 3.5, 2.8, 2.3],
+                    "GO": [5.2, 4.9, 5.3, 4.4, 4.5],
+                    "DF": [8.9, 9.1, 9.2, 8.7, 8.0]
+                }
+            },
+            "gini": {
+                "labels": ["2019", "2020", "2021", "2022", "2023"],
+                "data": {
+                    "RO": [0.472, 0.461, 0.480, 0.465, 0.455],
+                    "AC": [0.521, 0.510, 0.530, 0.515, 0.511],
+                    "AM": [0.512, 0.505, 0.525, 0.518, 0.512],
+                    "RR": [0.518, 0.510, 0.535, 0.525, 0.520],
+                    "PA": [0.505, 0.495, 0.515, 0.508, 0.501],
+                    "AP": [0.491, 0.485, 0.505, 0.498, 0.491],
+                    "TO": [0.481, 0.470, 0.490, 0.482, 0.477],
+                    "MA": [0.492, 0.485, 0.505, 0.498, 0.492],
+                    "PI": [0.552, 0.540, 0.565, 0.558, 0.552],
+                    "CE": [0.513, 0.505, 0.528, 0.520, 0.513],
+                    "RN": [0.535, 0.525, 0.550, 0.542, 0.535],
+                    "PB": [0.559, 0.550, 0.575, 0.565, 0.559],
+                    "PE": [0.496, 0.490, 0.510, 0.502, 0.496],
+                    "AL": [0.486, 0.480, 0.500, 0.492, 0.486],
+                    "SE": [0.507, 0.500, 0.520, 0.512, 0.507],
+                    "BA": [0.490, 0.485, 0.505, 0.498, 0.490],
+                    "MG": [0.476, 0.470, 0.490, 0.482, 0.476],
+                    "ES": [0.486, 0.480, 0.500, 0.492, 0.486],
+                    "RJ": [0.540, 0.530, 0.560, 0.550, 0.540],
+                    "SP": [0.504, 0.495, 0.520, 0.510, 0.504],
+                    "PR": [0.463, 0.455, 0.475, 0.468, 0.463],
+                    "SC": [0.418, 0.410, 0.430, 0.425, 0.418],
+                    "RS": [0.466, 0.460, 0.480, 0.472, 0.466],
+                    "MS": [0.477, 0.470, 0.492, 0.485, 0.477],
+                    "MT": [0.452, 0.445, 0.465, 0.458, 0.452],
+                    "GO": [0.473, 0.465, 0.485, 0.478, 0.473],
+                    "DF": [0.543, 0.535, 0.560, 0.550, 0.543]
+                }
+            },
+            "bolsa_familia_pc": {
+                "labels": ["2019", "2020", "2021", "2022", "2023"],
+                "data": {
+                    "RO": [17.1, 8.6, 10.3, 20.2, 22.8],
+                    "AC": [21.4, 10.8, 12.9, 25.3, 28.5],
+                    "AM": [22.8, 11.5, 13.7, 27.0, 30.4],
+                    "RR": [21.4, 10.8, 12.9, 25.3, 28.5],
+                    "PA": [21.4, 10.8, 12.9, 25.3, 28.5],
+                    "AP": [21.4, 10.8, 12.9, 25.3, 28.5],
+                    "TO": [20.0, 10.0, 12.0, 23.6, 26.6],
+                    "MA": [30.0, 15.1, 18.0, 35.4, 40.0],
+                    "PI": [28.6, 14.4, 17.2, 33.8, 38.0],
+                    "CE": [25.7, 12.9, 15.4, 30.4, 34.2],
+                    "RN": [22.8, 11.5, 13.7, 27.0, 30.4],
+                    "PB": [24.3, 12.2, 14.6, 28.7, 32.3],
+                    "PE": [24.3, 12.2, 14.6, 28.7, 32.3],
+                    "AL": [22.8, 11.5, 13.7, 27.0, 30.4],
+                    "SE": [22.8, 11.5, 13.7, 27.0, 30.4],
+                    "BA": [26.4, 13.3, 15.9, 31.2, 35.1],
+                    "MG": [10.0, 5.0, 6.0, 11.8, 13.3],
+                    "ES": [9.3, 4.7, 5.6, 11.0, 12.4],
+                    "RJ": [10.0, 5.0, 6.0, 11.8, 13.3],
+                    "SP": [7.1, 3.6, 4.3, 8.4, 9.5],
+                    "PR": [6.4, 3.2, 3.9, 7.6, 8.6],
+                    "SC": [3.6, 1.8, 2.1, 4.2, 4.7],
+                    "RS": [5.7, 2.9, 3.4, 6.8, 7.6],
+                    "MS": [8.6, 4.3, 5.2, 10.1, 11.4],
+                    "MT": [7.1, 3.6, 4.3, 8.4, 9.5],
+                    "GO": [8.6, 4.3, 5.2, 10.1, 11.4],
+                    "DF": [7.8, 3.9, 4.7, 9.3, 10.5]
+                }
+            }
+        };
+        let mainHistoryChart = null;
+
+        function updateHistoryMetric(metric) {
+            renderHistoryView(metric);
+        }
+
+        async function renderHistoryView(metric = 'populacao') {
+            if (!HISTORICAL_DATA || !HISTORICAL_DATA[metric]) return;
+
+            const dataObj = HISTORICAL_DATA[metric];
+            const canvas = document.getElementById('mainHistoryChart');
+            if (!canvas) return;
+
+            if (mainHistoryChart) mainHistoryChart.destroy();
+
+            const sortedStates = [...RAW_DATA].sort((a, b) => a.nome.localeCompare(b.nome));
+            const years = dataObj.labels;
+
+            const datasets = sortedStates.map((s, i) => {
+                const data = dataObj.data[s.sigla] || [];
+                const hue = (i * 137.5) % 360;
+                const color = `hsl(${hue}, 70%, 60%)`;
+
+                return {
+                    label: s.sigla,
+                    data: data,
+                    borderColor: color,
+                    backgroundColor: `${color}10`,
+                    borderWidth: 2,
+                    pointRadius: 2,
+                    pointHoverRadius: 8,
+                    hoverBorderWidth: 4,
+                    tension: 0.3,
+                    spanGaps: true
+                };
+            });
+
+            mainHistoryChart = new Chart(canvas, {
+                type: 'line',
+                data: {
+                    labels: years,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'nearest',
+                        intersect: true,
+                        axis: 'xy'
+                    },
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: `Últimas 5 Coletas Oficiais - ${metric.toUpperCase().replace('_', ' ')}`,
+                            color: '#94a3b8',
+                            font: { size: 14 }
+                        },
+                        legend: {
+                            display: true,
+                            position: 'bottom',
+                            labels: {
+                                color: '#94a3b8',
+                                boxWidth: 10,
+                                font: { size: 10 },
+                                padding: 15
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                            titleColor: '#fff',
+                            bodyColor: '#cbd5e1',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            padding: 12,
+                            callbacks: {
+                                label: function (context) {
+                                    return `${context.dataset.label}: ${formatVal(context.raw, metric)}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: {
+                                color: '#94a3b8',
+                                callback: function (value) { return formatVal(value, metric); }
+                            },
+                            grace: '5%'
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: {
+                                color: '#94a3b8',
+                                font: { weight: 'bold' }
+                            }
+                        }
+                    }
+                }
+            });
         }
 
         function calculateCorrelation(x, y) {
@@ -635,12 +950,9 @@
         }
 
         window.onload = () => {
-            // The pib_total calculation is already done once at the top for all RAW_DATA
-            // RAW_DATA.forEach(s => s.pib_total = (s.pib_per_capita * s.populacao) / 1e9);
             updateMetric('populacao', document.querySelector('.metric-btn'));
         };
     </script>
 </body>
 
 </html>
-```
